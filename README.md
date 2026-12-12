@@ -145,7 +145,7 @@ Open a new terminal window at the project root.
 npm install
 cp .env.example .env
 ```
-Open the newly created `.env` file and insert your API keys (see section below). Then, start the development server:
+The frontend `.env` only needs `VITE_API_BASE_URL` (the backend URL). Never put API keys in it: every `VITE_*` value is compiled into the public JS bundle. Then, start the development server:
 ```bash
 npm run dev
 ```
@@ -155,11 +155,12 @@ npm run dev
 
 ## 🔑 Environment Variables & API Configuration
 
-To unlock all features, configure the following keys in your `.env` (Frontend) and `application.properties` (Backend).
+All API keys live on the backend only, as environment variables (`YOUTUBE_API_KEY`, `GROQ_API_KEY`, `GNEWS_API_KEY`) or in a gitignored `application-local.properties`. The frontend never holds a key.
 
 - **OpenF1 API:** The primary data source for live telemetry. No authentication key is required. Documentation: [openf1.org](https://openf1.org/)
 - **YouTube API:** Required to fetch video highlights. Generate an API key from the Google Cloud Console.
-- **Claude API (Anthropic):** Required for the AI-powered commentary feature. Generate an API key from the Anthropic Developer Console.
+- **Groq API:** Required for the AI-powered commentary feature. Generate an API key from the Groq console.
+- **GNews API:** Required for the news feed. Generate an API key at gnews.io.
 
 ---
 

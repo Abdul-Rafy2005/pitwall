@@ -7,6 +7,7 @@ import com.pitwall.service.OpenF1Service;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -17,7 +18,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/commentary")
-@CrossOrigin(origins = "http://localhost:3000")
 public class AICommentaryController {
 
   private final GroqService groqService;
@@ -80,8 +80,20 @@ public class AICommentaryController {
       });
   }
 
+  // Every open tab polls this endpoint, so share one Groq call across all
+  // clients for COMMENTARY_TTL. Concurrent requests join the in-flight call;
+  // failures and empty results are not cached, so the next request retries.
+  private static final Duration COMMENTARY_TTL = Duration.ofSeconds(30);
+
+  private final Mono<String> sharedCommentary = Mono.defer(this::fetchLiveCommentary)
+    .cache(value -> COMMENTARY_TTL, error -> Duration.ZERO, () -> Duration.ZERO);
+
   @GetMapping("/live")
   public Mono<String> getLiveCommentary() {
+    return sharedCommentary;
+  }
+
+  private Mono<String> fetchLiveCommentary() {
     return Mono.zip(
         openF1Service.getLiveTimingData(),
         openF1Service.getIntervalData().onErrorReturn("[]")
