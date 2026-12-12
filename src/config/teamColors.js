@@ -63,3 +63,23 @@ export const getTeamColors = (teamKey) => {
 };
 
 export default teamColors;
+
+// Jolpica/Ergast constructorId -> key in teamColors above.
+const CONSTRUCTOR_ID_TO_KEY = {
+  red_bull: 'redbull',
+  ferrari: 'ferrari',
+  mercedes: 'mercedes',
+  mclaren: 'mclaren',
+  aston_martin: 'astonmartin',
+  alpine: 'alpine',
+  williams: 'williams',
+  rb: 'visa_rb',
+  haas: 'haas',
+  sauber: 'sauber',
+  audi: 'sauber', // Audi took over the Sauber entry for 2026
+  cadillac: 'cadillac',
+};
+
+/** Primary team colour for a Jolpica constructorId, grey if unknown. */
+export const colorForConstructorId = (constructorId) =>
+  teamColors[CONSTRUCTOR_ID_TO_KEY[constructorId]]?.primary || '#A0A0A0';

@@ -238,6 +238,7 @@ const StandingsPage = () => {
   const [apiConstructorStandings, setApiConstructorStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [season, setSeason] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -276,6 +277,7 @@ const StandingsPage = () => {
 
         if (isMounted) {
           setApiDriverStandings(drivers);
+          setSeason(driverStandingsData?.season || null);
           setApiConstructorStandings(constructors);
         }
 
@@ -567,7 +569,7 @@ const StandingsPage = () => {
               textTransform: 'uppercase'
             }}
           >
-            2026 Season
+            {season ? `${season} Season` : 'Championship'}
           </p>
           <h1
             style={{

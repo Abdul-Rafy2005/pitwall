@@ -9,6 +9,7 @@ const DriverStandings = () => {
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [season, setSeason] = useState(null);
 
   useEffect(() => {
     const fetchStandings = async () => {
@@ -20,6 +21,7 @@ const DriverStandings = () => {
         }
         const data = await response.json();
         setStandings(data.drivers || []);
+        setSeason(data.season || null);
         setError(null);
       } catch (err) {
         console.error('Error fetching standings:', err);
@@ -67,7 +69,7 @@ const DriverStandings = () => {
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center gap-4 mb-16">
             <div className="w-1 h-8 bg-[#E8002D]" />
-            <h2 className="font-titillium font-bold text-white text-3xl uppercase">2026 Driver Standings</h2>
+            <h2 className="font-titillium font-bold text-white text-3xl uppercase">{season ? `${season} ` : ''}Driver Standings</h2>
           </div>
           <div className="text-center text-white/60">Loading standings...</div>
         </div>
@@ -142,7 +144,7 @@ const DriverStandings = () => {
             <div className="w-1 h-10 bg-[#E8002D]" />
             <div>
               <p className="font-jetbrains text-[11px] tracking-[0.22em] text-[#E8002D] uppercase">Championship Snapshot</p>
-              <h2 className="font-titillium font-bold text-white text-3xl md:text-4xl uppercase leading-none mt-2">2026 Driver Standings</h2>
+              <h2 className="font-titillium font-bold text-white text-3xl md:text-4xl uppercase leading-none mt-2">{season ? `${season} ` : ''}Driver Standings</h2>
             </div>
           </div>
           <p className="text-white/45 font-jetbrains text-xs tracking-[0.08em] uppercase">Top 10 updated from live backend feed</p>

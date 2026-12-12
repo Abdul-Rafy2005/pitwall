@@ -6,15 +6,6 @@ import LastResultsPanel from '../components/live/LastResultsPanel';
 import AICommentaryPanel from '../components/live/AICommentaryPanel';
 import { apiUrl } from '../config/api';
 
-const fallbackSessionWindow = () => {
-  const now = new Date();
-  const sessions = [
-    { start: new Date('2026-03-07T06:00:00Z'), end: new Date('2026-03-07T08:00:00Z'), type: 'QUALIFYING' },
-    { start: new Date('2026-03-08T05:00:00Z'), end: new Date('2026-03-08T07:30:00Z'), type: 'RACE' }
-  ];
-  return sessions.find((s) => now >= s.start && now <= s.end) || null;
-};
-
 const getLiveSessionFromApi = (session) => {
   if (!session) {
     return null;
@@ -49,7 +40,7 @@ const getLiveSessionFromApi = (session) => {
 const LiveRacePage = () => {
   const [drivers, setDrivers] = useState([]);
   const [selectedDriver, setSelectedDriver] = useState(null);
-  const [liveSession, setLiveSession] = useState(fallbackSessionWindow());
+  const [liveSession, setLiveSession] = useState(null);
   const [sessionMeta, setSessionMeta] = useState(null);
 
   useEffect(() => {
@@ -64,11 +55,11 @@ const LiveRacePage = () => {
         const latest = Array.isArray(sessions) && sessions.length > 0 ? sessions[0] : null;
         setSessionMeta(latest || null);
         const liveFromApi = getLiveSessionFromApi(latest);
-        setLiveSession(liveFromApi || fallbackSessionWindow());
+        setLiveSession(liveFromApi);
       } catch (error) {
         console.error('Failed to check live session status:', error);
         setSessionMeta(null);
-        setLiveSession(fallbackSessionWindow());
+        setLiveSession(null);
       }
     };
 

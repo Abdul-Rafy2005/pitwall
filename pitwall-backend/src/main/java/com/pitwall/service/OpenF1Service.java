@@ -100,6 +100,17 @@ public class OpenF1Service {
       .doOnError(e -> log.error("Failed to fetch final positions: {}", e.getMessage()));
   }
 
+  /** Official classification: position, laps, gap/duration, points, DNF/DNS/DSQ. */
+  public Mono<String> getSessionResult(String sessionKey) {
+    return webClient.get()
+      .uri("/session_result?session_key=" + sessionKey)
+      .retrieve()
+      .bodyToMono(String.class)
+      .timeout(Duration.ofSeconds(10))
+      .retryWhen(Retry.fixedDelay(1, Duration.ofMillis(500)))
+      .doOnError(e -> log.error("Failed to fetch session result: {}", e.getMessage()));
+  }
+
   public Mono<String> getLocationData(String sessionKey) {
     return webClient.get()
       .uri("/location?session_key=" + sessionKey)

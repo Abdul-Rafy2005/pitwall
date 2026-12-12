@@ -14,7 +14,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/timing")
-@CrossOrigin(origins = "http://localhost:3000")
 public class TimingController {
 
   private final OpenF1Service openF1Service;
@@ -109,13 +108,16 @@ public class TimingController {
             // Fetch drivers and positions in parallel with timeout and retry
             return Mono.zip(
               openF1Service.getDriversForSession(sessionKey).timeout(Duration.ofSeconds(10)).retry(1),
-              openF1Service.getFinalPositions(sessionKey).timeout(Duration.ofSeconds(10)).retry(1)
+              openF1Service.getFinalPositions(sessionKey).timeout(Duration.ofSeconds(10)).retry(1),
+              // Optional: the official classification. Missing data must not break the response.
+              openF1Service.getSessionResult(sessionKey).timeout(Duration.ofSeconds(10)).onErrorReturn("[]")
             ).map(tuple -> {
               Map<String, Object> result = new HashMap<>();
               try {
                 result.put("session", latestSession);
                 result.put("drivers", objectMapper.readTree(tuple.getT1()));
                 result.put("positions", objectMapper.readTree(tuple.getT2()));
+                result.put("results", objectMapper.readTree(tuple.getT3()));
                 cacheLatestResults(result);
                 return ResponseEntity.ok(result);
               } catch (Exception e) {

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 @Service
 public class StandingsService {
@@ -38,13 +39,7 @@ public class StandingsService {
       return Mono.just(new HashMap<>(cachedDriverStandings));
     }
 
-    return webClient.get()
-      .uri("https://api.jolpi.ca/ergast/f1/2026/driverStandings.json")
-      .retrieve()
-      .bodyToMono(String.class)
-      .timeout(Duration.ofSeconds(15))
-      .retryWhen(Retry.fixedDelay(2, Duration.ofSeconds(1)))
-      .map(this::parseDriverStandings)
+    return fetchCurrentOrPrevious("driverStandings", this::parseDriverStandings, "drivers")
       .doOnNext(standings -> {
         cachedDriverStandings = new HashMap<>(standings);
         cachedDriverStandingsAt = System.currentTimeMillis();
@@ -59,19 +54,52 @@ public class StandingsService {
       return Mono.just(new HashMap<>(cachedConstructorStandings));
     }
 
-    return webClient.get()
-      .uri("https://api.jolpi.ca/ergast/f1/2026/constructorStandings.json")
-      .retrieve()
-      .bodyToMono(String.class)
-      .timeout(Duration.ofSeconds(15))
-      .retryWhen(Retry.fixedDelay(2, Duration.ofSeconds(1)))
-      .map(this::parseConstructorStandings)
+    return fetchCurrentOrPrevious("constructorStandings", this::parseConstructorStandings, "constructors")
       .doOnNext(standings -> {
         cachedConstructorStandings = new HashMap<>(standings);
         cachedConstructorStandingsAt = System.currentTimeMillis();
         log.info("✓ Fetched and cached constructor standings from Jolpica");
       })
       .doOnError(e -> log.error("✗ Failed to fetch constructor standings from Jolpica: {}", e.getMessage()));
+  }
+
+  /**
+   * Standings for the current season. Before the first race of a new season
+   * Jolpica's "current" standings are empty, so fall back to the season before.
+   */
+  private Mono<Map<String, Object>> fetchCurrentOrPrevious(String kind,
+                                                           Function<String, Map<String, Object>> parser,
+                                                           String listKey) {
+    return fetchJson("current/" + kind).flatMap(json -> {
+      Map<String, Object> parsed = parser.apply(json);
+      Object list = parsed.get(listKey);
+      if (list instanceof List<?> l && !l.isEmpty()) {
+        return Mono.just(parsed);
+      }
+      Integer season = seasonOf(json);
+      if (season == null) {
+        return Mono.just(parsed);
+      }
+      return fetchJson((season - 1) + "/" + kind).map(parser);
+    });
+  }
+
+  private Mono<String> fetchJson(String path) {
+    return webClient.get()
+      .uri("https://api.jolpi.ca/ergast/f1/" + path + ".json")
+      .retrieve()
+      .bodyToMono(String.class)
+      .timeout(Duration.ofSeconds(15))
+      .retryWhen(Retry.fixedDelay(2, Duration.ofSeconds(1)));
+  }
+
+  private Integer seasonOf(String json) {
+    try {
+      JsonNode season = objectMapper.readTree(json).path("MRData").path("StandingsTable").path("season");
+      return season.isMissingNode() || season.isNull() ? null : season.asInt();
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   private boolean isCacheFresh(long cachedAt) {
@@ -117,6 +145,7 @@ public class StandingsService {
         }
 
         Map<String, Object> result = new HashMap<>();
+        result.put("season", latestStandings.path("season").asInt());
         result.put("drivers", drivers);
         return result;
       }
@@ -156,6 +185,7 @@ public class StandingsService {
         }
 
         Map<String, Object> result = new HashMap<>();
+        result.put("season", latestStandings.path("season").asInt());
         result.put("constructors", constructors);
         return result;
       }
