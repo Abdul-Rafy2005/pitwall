@@ -30,6 +30,7 @@ public class DriverService {
 
   private static final Logger log = LoggerFactory.getLogger(DriverService.class);
   private static final long GRID_TTL_MS = 10 * 60 * 1000;          // 10 minutes
+  private static final long GRID_RETRY_TTL_MS = 60 * 1000;          // retry OpenF1 soon if it failed
   private static final long SEASON_TTL_MS = 15 * 60 * 1000;        // 15 minutes
   private static final long CAREER_TTL_MS = 6 * 60 * 60 * 1000;    // 6 hours
   // Jolpica allows a few requests per second; keep fan-out small.
@@ -70,8 +71,14 @@ public class DriverService {
     }
 
     return Mono.zip(standingsService.getDriverStandings(), latestOpenF1Drivers())
-      .map(tuple -> buildGrid(tuple.getT1(), tuple.getT2()))
-      .doOnNext(grid -> gridCache = new Cached<>(grid, System.currentTimeMillis(), GRID_TTL_MS))
+      .map(tuple -> {
+        List<JsonNode> openF1Drivers = tuple.getT2();
+        Map<String, Object> grid = buildGrid(tuple.getT1(), openF1Drivers);
+        // Without OpenF1 there are no headshots or colours: try again soon rather than in 10 minutes.
+        long ttl = openF1Drivers.isEmpty() ? GRID_RETRY_TTL_MS : GRID_TTL_MS;
+        gridCache = new Cached<>(grid, System.currentTimeMillis(), ttl);
+        return grid;
+      })
       .onErrorResume(error -> {
         log.error("Failed to build driver grid: {}", error.getMessage());
         return cached != null ? Mono.just(cached.value()) : Mono.error(error);
@@ -124,6 +131,9 @@ public class DriverService {
     return grid;
   }
 
+  /** Last OpenF1 driver list that came back non-empty, reused when OpenF1 is down or rate-limiting. */
+  private volatile List<JsonNode> lastOpenF1Drivers = List.of();
+
   private Mono<List<JsonNode>> latestOpenF1Drivers() {
     return openF1Service.getLatestSession()
       .flatMap(json -> {
@@ -136,8 +146,12 @@ public class DriverService {
           return Mono.just(List.<JsonNode>of());
         }
       })
+      .doOnNext(list -> {
+        if (!list.isEmpty()) lastOpenF1Drivers = list;
+      })
       // Headshots and colours are optional: never fail the grid over them.
-      .onErrorReturn(List.of());
+      .onErrorReturn(List.of())
+      .map(list -> list.isEmpty() ? lastOpenF1Drivers : list);
   }
 
   // ------------------------------------------------------------- profile
