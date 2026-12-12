@@ -200,7 +200,7 @@ const DriverStandings = () => {
                   transition={{ duration: 0.6, delay: 0.4 + index * 0.05 }}
                   viewport={{ once: true }}
                   className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-white/[0.06] hover:bg-white/[0.045] transition-colors cursor-pointer"
-                  onClick={() => navigate(`/driver/${driver.driverNumber}`)}
+                  onClick={() => navigate(`/driver/${driver.driverId}`)}
                 >
                   <div className="col-span-1 font-titillium font-bold text-white">P{driver.position}</div>
                   <div className="col-span-4 font-titillium text-white">

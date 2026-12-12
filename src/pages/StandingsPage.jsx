@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../config/api';
-import driverRoster2026 from '../config/driverRoster2026';
-import teamColors from '../config/teamColors';
+import { colorForConstructorId } from '../config/teamColors';
+import { driverFullName, driverTeamColor, nationalityFlag } from '../hooks/useDriverGrid';
 import useSeasonOverview, { shortRaceName } from '../hooks/useSeasonOverview';
 
 const PLACE_COLORS = {
@@ -18,26 +18,11 @@ const pageVariants = {
   exit: (direction) => ({ x: direction > 0 ? -50 : 50, opacity: 0 })
 };
 
-const normalizeTeamKey = (teamKey) => {
-  const map = {
-    aston: 'astonmartin',
-    racing_bulls: 'visa_rb'
-  };
-  return map[teamKey] || teamKey;
-};
-
-const getFlagFromNationality = (nationality = '') => {
-  const parts = nationality.trim().split(' ');
-  return parts.length > 0 ? parts[parts.length - 1] : '';
-};
-
 const getInitials = (fullName) => {
   if (!fullName) return '--';
   const parts = fullName.split(' ').filter(Boolean);
   return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 };
-
-const normalizeName = (value = '') => value.toLowerCase().replace(/[^a-z]/g, '');
 
 const renderDriverPhoto = (driver, size, radius = '50%', fit = 'cover') => {
   if (driver.headshotUrl) {
@@ -234,8 +219,7 @@ const StandingsPage = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('drivers');
   const [tabDirection, setTabDirection] = useState(1);
-  const [openF1DriverMap, setOpenF1DriverMap] = useState({});
-  const [apiDriverStandings, setApiDriverStandings] = useState([]);
+    const [apiDriverStandings, setApiDriverStandings] = useState([]);
   const [apiConstructorStandings, setApiConstructorStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -251,79 +235,29 @@ const StandingsPage = () => {
         setLoading(true);
         setError(null);
 
-        // Fetch OpenF1 headshots, backend standings, and driver roster data in parallel
-        const [latestResultsResponse, driverStandingsResponse, constructorStandingsResponse] = await Promise.all([
-          fetch(apiUrl('/api/timing/results/latest')),
-          fetch(apiUrl('/api/standings/drivers')),
+        // Drivers (standings + headshots + team colours) and constructors, all live.
+        const [gridResponse, constructorStandingsResponse] = await Promise.all([
+          fetch(apiUrl('/api/drivers')),
           fetch(apiUrl('/api/standings/constructors'))
         ]);
 
-        if (!latestResultsResponse.ok) {
-          throw new Error(`OpenF1 results API error: ${latestResultsResponse.status}`);
+        if (!gridResponse.ok) {
+          throw new Error(`Drivers API error: ${gridResponse.status}`);
         }
-
-        if (!driverStandingsResponse.ok) {
-          throw new Error(`Driver standings API error: ${driverStandingsResponse.status}`);
-        }
-
         if (!constructorStandingsResponse.ok) {
           throw new Error(`Constructor standings API error: ${constructorStandingsResponse.status}`);
         }
 
-        const latestResults = await latestResultsResponse.json();
-        const driverStandingsData = await driverStandingsResponse.json();
+        const grid = await gridResponse.json();
         const constructorStandingsData = await constructorStandingsResponse.json();
 
-        // Extract standings from API response
-        const drivers = Array.isArray(driverStandingsData?.drivers) ? driverStandingsData.drivers : [];
-        const constructors = Array.isArray(constructorStandingsData?.constructors) ? constructorStandingsData.constructors : [];
-
         if (isMounted) {
-          setApiDriverStandings(drivers);
-          setSeason(driverStandingsData?.season || null);
-          setStandingsRound(driverStandingsData?.round || null);
-          setApiConstructorStandings(constructors);
-        }
-
-        // Process OpenF1 headshots and match with standing drivers
-        const openF1Drivers = Array.isArray(latestResults?.drivers) ? latestResults.drivers : [];
-        const driverMap = {};
-        const driverNameMap = {};
-
-        openF1Drivers.forEach((driver) => {
-          if (driver?.driver_number !== undefined && driver?.driver_number !== null) {
-            driverMap[String(driver.driver_number)] = driver;
-          }
-          const normalizedLastName = normalizeName((driver?.full_name || '').split(' ').slice(-1)[0] || '');
-          if (normalizedLastName) {
-            driverNameMap[normalizedLastName] = driver;
-          }
-        });
-
-        driverRoster2026.forEach((rosterDriver) => {
-          const key = String(rosterDriver.number);
-          const byNumber = driverMap[key] || null;
-          const rosterLastName = normalizeName(rosterDriver.lastName);
-          const byNumberLastName = normalizeName((byNumber?.full_name || '').split(' ').slice(-1)[0] || '');
-          const resolvedDriver = byNumber && byNumberLastName === rosterLastName
-            ? byNumber
-            : (driverNameMap[rosterLastName] || null);
-
-          if (resolvedDriver) {
-            driverMap[key] = resolvedDriver;
-          }
-
-          console.log(
-            '[Standings headshot match]',
-            key,
-            rosterDriver.lastName,
-            resolvedDriver?.full_name || 'NO_DRIVER_MATCH',
-            resolvedDriver?.headshot_url || 'NO_HEADSHOT'
+          setApiDriverStandings(Array.isArray(grid?.drivers) ? grid.drivers : []);
+          setSeason(grid?.season || null);
+          setStandingsRound(grid?.round || null);
+          setApiConstructorStandings(
+            Array.isArray(constructorStandingsData?.constructors) ? constructorStandingsData.constructors : []
           );
-        });
-
-        if (isMounted) {
-          setOpenF1DriverMap(driverMap);
           setLoading(false);
         }
       } catch (error) {
@@ -342,57 +276,24 @@ const StandingsPage = () => {
     };
   }, []);
 
-  const driversStandings = useMemo(() => {
-    // Create a map of standings by driver number from API data
-    const standingsMap = {};
-      const standingsNameMap = {};
-    apiDriverStandings.forEach((standing) => {
-      standingsMap[standing.driverNumber] = standing;
-        const lastName = normalizeName(standing.familyName || '');
-        if (lastName) {
-          standingsNameMap[lastName] = standing;
-        }
-    });
-
-    return driverRoster2026
-      .map((rosterDriver) => {
-        const teamKey = normalizeTeamKey(rosterDriver.team);
-        const colorConfig = teamColors[teamKey];
-        const openF1Driver = openF1DriverMap[String(rosterDriver.number)];
-        // Match by number first, then fall back to last name
-        let apiStanding = standingsMap[rosterDriver.number];
-        if (!apiStanding) {
-          const rosterLastName = normalizeName(rosterDriver.lastName);
-          apiStanding = standingsNameMap[rosterLastName] || {};
-        }
-        const fullName = `${rosterDriver.firstName} ${rosterDriver.lastName}`;
-
-        return {
-          number: rosterDriver.number,
-          fullName,
-          firstName: rosterDriver.firstName,
-          lastName: rosterDriver.lastName,
-          flag: getFlagFromNationality(rosterDriver.nationality),
-          teamKey,
-          teamName: colorConfig?.name || rosterDriver.team,
-          teamColor: colorConfig?.primary || '#A0A0A0',
-          points: apiStanding.points || 0,
-          position: apiStanding.position || 0,
-          headshotUrl: openF1Driver?.headshot_url || null
-        };
-      })
-      .sort((a, b) => {
-        // If we have API standing positions, use them; otherwise sort by points descending
-        if (a.position > 0 && b.position > 0) {
-          return a.position - b.position;
-        }
-        return b.points - a.points;
-      })
-      .map((driver, index) => ({
-        ...driver,
-        position: driver.position || (index + 1)
-      }));
-  }, [openF1DriverMap, apiDriverStandings]);
+  const driversStandings = useMemo(
+    () =>
+      apiDriverStandings.map((d) => ({
+        driverId: d.driverId,
+        number: d.number,
+        fullName: driverFullName(d),
+        firstName: d.givenName,
+        lastName: d.familyName,
+        flag: nationalityFlag(d.nationality),
+        teamKey: d.constructorId,
+        teamName: d.constructorName,
+        teamColor: driverTeamColor(d),
+        points: d.points || 0,
+        position: d.position,
+        headshotUrl: d.headshotUrl || null
+      })),
+    [apiDriverStandings]
+  );
 
   const leaderboardPoints = driversStandings[0]?.points || 0;
   const leader = driversStandings[0] || null;
@@ -401,25 +302,9 @@ const StandingsPage = () => {
 
   const constructors = useMemo(() => {
     return apiConstructorStandings.map((constructorData) => {
-      // Find the constructor in teamColors to get display info
-      let constructor = null;
-      let teamKey = null;
-      let shortName = constructorData.constructorName;
-
-      // Match constructor by ID or name with teamColors
-      for (const [key, config] of Object.entries(teamColors)) {
-        if (config.name && config.name.toLowerCase() === constructorData.constructorName.toLowerCase()) {
-          constructor = config;
-          teamKey = key;
-          shortName = config.shortName || config.name;
-          break;
-        }
-      }
-
-      if (!constructor) {
-        constructor = { primary: '#A0A0A0', name: constructorData.constructorName };
-        teamKey = constructorData.constructorId || constructorData.constructorName.toLowerCase();
-      }
+      const teamKey = constructorData.constructorId;
+      const shortName = constructorData.constructorName;
+      const constructor = { primary: colorForConstructorId(constructorData.constructorId) };
 
       // Find drivers from this constructor in the driver standings
       const constructorDrivers = apiDriverStandings.filter(
@@ -763,7 +648,7 @@ const StandingsPage = () => {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true, amount: 0.1 }}
                         transition={{ delay: index * 0.025, duration: 0.45, ease: 'easeOut' }}
-                        onClick={() => navigate(`/driver/${driver.number}`)}
+                        onClick={() => navigate(`/driver/${driver.driverId}`)}
                         style={{
                           display: 'grid',
                           gridTemplateColumns: '64px 6px 48px 62px minmax(220px, 1fr) 70px minmax(150px, 1.4fr) 90px 80px',

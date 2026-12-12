@@ -36,7 +36,7 @@ function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/live" element={<LiveRacePage />} />
-              <Route path="/driver/:driverNumber" element={<DriverProfilePage />} />
+              <Route path="/driver/:driverKey" element={<DriverProfilePage />} />
               <Route path="/schedule" element={<SchedulePage />} />
               <Route path="/standings" element={<StandingsPage />} />
               <Route path="/drivers" element={<DriversPage />} />

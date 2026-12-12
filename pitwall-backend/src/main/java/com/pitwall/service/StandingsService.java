@@ -45,7 +45,11 @@ public class StandingsService {
         cachedDriverStandingsAt = System.currentTimeMillis();
         log.info("✓ Fetched and cached driver standings from Jolpica");
       })
-      .doOnError(e -> log.error("✗ Failed to fetch driver standings from Jolpica: {}", e.getMessage()));
+      .onErrorResume(e -> {
+        log.error("✗ Failed to fetch driver standings from Jolpica: {}", e.getMessage());
+        // Serve the last good standings rather than failing the page.
+        return cachedDriverStandings != null ? Mono.just(new HashMap<>(cachedDriverStandings)) : Mono.error(e);
+      });
   }
 
   public Mono<Map<String, Object>> getConstructorStandings() {
@@ -60,7 +64,10 @@ public class StandingsService {
         cachedConstructorStandingsAt = System.currentTimeMillis();
         log.info("✓ Fetched and cached constructor standings from Jolpica");
       })
-      .doOnError(e -> log.error("✗ Failed to fetch constructor standings from Jolpica: {}", e.getMessage()));
+      .onErrorResume(e -> {
+        log.error("✗ Failed to fetch constructor standings from Jolpica: {}", e.getMessage());
+        return cachedConstructorStandings != null ? Mono.just(new HashMap<>(cachedConstructorStandings)) : Mono.error(e);
+      });
   }
 
   /**
@@ -90,7 +97,8 @@ public class StandingsService {
       .retrieve()
       .bodyToMono(String.class)
       .timeout(Duration.ofSeconds(15))
-      .retryWhen(Retry.fixedDelay(2, Duration.ofSeconds(1)));
+      // Back off on rate limiting (429) and transient failures.
+      .retryWhen(Retry.backoff(3, Duration.ofSeconds(1)));
   }
 
   private Integer seasonOf(String json) {
@@ -131,6 +139,9 @@ public class StandingsService {
             driver.put("code", driverNode.path("code").asText(""));
             driver.put("givenName", driverNode.path("givenName").asText(""));
             driver.put("familyName", driverNode.path("familyName").asText(""));
+            driver.put("nationality", driverNode.path("nationality").asText(""));
+            driver.put("dateOfBirth", driverNode.path("dateOfBirth").asText(""));
+            driver.put("wikiUrl", driverNode.path("url").asText(""));
 
             JsonNode constructors = standing.path("Constructors");
             if (constructors.isArray() && constructors.size() > 0) {
