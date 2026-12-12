@@ -1,20 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiUrl } from '../../config/api';
 
-const DRIVER_TEAM_COLORS = {
-  '1': '#3671C6',
-  '4': '#FF8000',
-  '16': '#E8002D',
-  '44': '#00D2BE',
-  '63': '#00D2BE',
-  '55': '#E8002D',
-  '81': '#FF8000',
-  '14': '#229971',
-  '10': '#FF87BC',
-  '23': '#64C4FF',
-  '22': '#6692FF'
-};
-
 const TRACK_LIBRARY = {
   melbourne: {
     name: 'Albert Park Circuit',
@@ -66,7 +52,8 @@ const normalizeCircuit = (sessionMeta) => {
   return 'default';
 };
 
-const getTeamColor = (driverNumber) => DRIVER_TEAM_COLORS[String(driverNumber)] || '#9b9b9b';
+// Team colour comes from OpenF1 with each live driver.
+const getTeamColor = (driver) => driver.team_color || '#9b9b9b';
 
 const TrackMapPanel = ({ drivers = [], sessionMeta }) => {
   const [locationData, setLocationData] = useState([]);
@@ -147,7 +134,7 @@ const TrackMapPanel = ({ drivers = [], sessionMeta }) => {
 
   const plottedDrivers = useMemo(() => {
     if (locationData.length > 0 && bounds) {
-      return drivers.slice(0, 20).map((driver) => {
+      return drivers.map((driver) => {
         const latest = locationByDriver[String(driver.driver_number)];
         if (latest && typeof latest.x === 'number' && typeof latest.y === 'number') {
           const point = normalizePoint(latest.x, latest.y);
@@ -160,8 +147,8 @@ const TrackMapPanel = ({ drivers = [], sessionMeta }) => {
     }
 
     const placement = track.placement;
-    return drivers.slice(0, 20).map((driver, i) => {
-      const angle = (i / 20) * 2 * Math.PI + placement.offset;
+    return drivers.map((driver, i) => {
+      const angle = (i / Math.max(drivers.length, 1)) * 2 * Math.PI + placement.offset;
       const x = placement.cx + placement.rx * Math.cos(angle);
       const y = placement.cy + placement.ry * Math.sin(angle);
       return { ...driver, x, y };
@@ -248,7 +235,7 @@ const TrackMapPanel = ({ drivers = [], sessionMeta }) => {
               cx={driver.x}
               cy={driver.y}
               r={driver.position === 1 ? 7 : 5}
-              fill={driver.position === 1 ? '#39FF14' : getTeamColor(driver.driver_number)}
+              fill={driver.position === 1 ? '#39FF14' : getTeamColor(driver)}
               stroke={driver.position === 1 ? '#39FF14' : 'transparent'}
               strokeWidth="2"
               opacity="0.92"

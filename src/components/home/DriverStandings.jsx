@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../../config/api';
-import { teamColors } from '../../config/teamColors';
+import { driverTeamColor } from '../../hooks/useDriverGrid';
 
 const DriverStandings = () => {
   const navigate = useNavigate();
@@ -15,7 +15,7 @@ const DriverStandings = () => {
     const fetchStandings = async () => {
       try {
         setLoading(true);
-        const response = await fetch(apiUrl('/api/standings/drivers'));
+        const response = await fetch(apiUrl('/api/drivers'));
         if (!response.ok) {
           throw new Error('Failed to fetch standings');
         }
@@ -38,15 +38,6 @@ const DriverStandings = () => {
   const top3 = top10.slice(0, 3);
   const rest = top10.slice(3, 10);
 
-  const getTeamColor = (constructorName) => {
-    if (!constructorName) return '#ffffff';
-    for (const [key, config] of Object.entries(teamColors)) {
-      if (config.name && config.name.toLowerCase() === constructorName.toLowerCase()) {
-        return config.primary || '#ffffff';
-      }
-    }
-    return '#ffffff';
-  };
 
   const getDriverNumber = (position) => {
     const numberMap = { 1: '1', 2: '2', 3: '3' };
@@ -88,7 +79,7 @@ const DriverStandings = () => {
   }
 
   const DriverCard = ({ driver, rank }) => {
-    const teamColor = getTeamColor(driver.constructorName);
+    const teamColor = driverTeamColor(driver);
 
     return (
       <motion.div
@@ -190,11 +181,11 @@ const DriverStandings = () => {
             {rest.map((driver, index) => {
               const leaderPoints = top10[0]?.points || 1;
               const gap = index === 0 ? '-' : -(leaderPoints - driver.points);
-              const teamColor = getTeamColor(driver.constructorName);
+              const teamColor = driverTeamColor(driver);
 
               return (
                 <motion.div
-                  key={driver.driverNumber}
+                  key={driver.driverId}
                   initial={{ opacity: 0 }}
                   whileInView={{ opacity: 1 }}
                   transition={{ duration: 0.6, delay: 0.4 + index * 0.05 }}

@@ -1,16 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiUrl } from '../../config/api';
 
-const DRIVER_INFO = {
-  '1': { name: 'Max Verstappen', team: 'Red Bull Racing', teamColor: '#3671C6' },
-  '4': { name: 'Lando Norris', team: 'McLaren', teamColor: '#FF8000' },
-  '16': { name: 'Charles Leclerc', team: 'Ferrari', teamColor: '#E8002D' },
-  '44': { name: 'Lewis Hamilton', team: 'Ferrari', teamColor: '#E8002D' },
-  '63': { name: 'George Russell', team: 'Mercedes', teamColor: '#00D2BE' },
-  '81': { name: 'Oscar Piastri', team: 'McLaren', teamColor: '#FF8000' },
-  '14': { name: 'Fernando Alonso', team: 'Aston Martin', teamColor: '#006F62' }
-};
-
 const getTempColor = (temp) => {
   if (temp < 80) {
     return '#39FF14';
@@ -40,17 +30,11 @@ const DriverDetailPanel = ({ driver }) => {
       };
     }
 
-    const info = DRIVER_INFO[String(driver.driver_number)] || {
-      name: `Driver #${driver.driver_number}`,
-      team: 'Formula 1 Team',
-      teamColor: '#E8002D'
-    };
-
     return {
       number: driver.driver_number,
-      name: driver.full_name || info.name,
-      team: driver.team_name || info.team,
-      teamColor: driver.team_color || info.teamColor,
+      name: driver.full_name || `Driver #${driver.driver_number}`,
+      team: driver.team_name || '—',
+      teamColor: driver.team_color || '#888',
       headshot: driver.headshot_url || '',
       bestLapText: driver.bestLapText || '--:--.---',
       gapText: driver.gapText || '--',

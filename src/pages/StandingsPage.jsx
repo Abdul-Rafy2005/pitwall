@@ -304,12 +304,14 @@ const StandingsPage = () => {
     return apiConstructorStandings.map((constructorData) => {
       const teamKey = constructorData.constructorId;
       const shortName = constructorData.constructorName;
-      const constructor = { primary: colorForConstructorId(constructorData.constructorId) };
-
       // Find drivers from this constructor in the driver standings
       const constructorDrivers = apiDriverStandings.filter(
         (driver) => driver.constructorId === constructorData.constructorId || driver.constructorName === constructorData.constructorName
       );
+      // Prefer the live OpenF1 team colour carried by the team's drivers.
+      const constructor = {
+        primary: constructorDrivers.find((d) => d.teamColour)?.teamColour || colorForConstructorId(constructorData.constructorId)
+      };
 
       const driversLabel = constructorDrivers
         .slice(0, 2)
