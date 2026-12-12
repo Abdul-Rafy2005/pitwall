@@ -256,6 +256,7 @@ public class ScheduleService {
       case "mexico" -> "🇲🇽";
       case "brazil" -> "🇧🇷";
       case "qatar" -> "🇶🇦";
+      case "malaysia" -> "🇲🇾";
       case "united arab emirates", "uae" -> "🇦🇪";
       default -> "🏁";
     };

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiUrl } from '../config/api';
 import driverRoster2026 from '../config/driverRoster2026';
 import teamColors from '../config/teamColors';
+import useSeasonOverview, { shortRaceName } from '../hooks/useSeasonOverview';
 
 const PLACE_COLORS = {
   1: '#FFD700',
@@ -239,6 +240,8 @@ const StandingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [season, setSeason] = useState(null);
+  const [standingsRound, setStandingsRound] = useState(null);
+  const { overview } = useSeasonOverview();
 
   useEffect(() => {
     let isMounted = true;
@@ -278,6 +281,7 @@ const StandingsPage = () => {
         if (isMounted) {
           setApiDriverStandings(drivers);
           setSeason(driverStandingsData?.season || null);
+          setStandingsRound(driverStandingsData?.round || null);
           setApiConstructorStandings(constructors);
         }
 
@@ -443,6 +447,19 @@ const StandingsPage = () => {
 
   const constructorLeaderPoints = constructors[0]?.points || 0;
 
+  // Which round these standings reflect, named from the season calendar.
+  const calendar = overview && overview.season === season ? overview.races || [] : [];
+  const totalRounds = calendar.length || null;
+  const roundRace = calendar.find((race) => race.round === standingsRound);
+  const isFinal = Boolean(totalRounds && standingsRound === totalRounds && overview?.seasonComplete);
+  const roundLabel = standingsRound
+    ? [
+        isFinal ? 'FINAL STANDINGS' : null,
+        `AFTER ROUND ${standingsRound}${totalRounds ? ` OF ${totalRounds}` : ''}`,
+        roundRace ? shortRaceName(roundRace.raceName).toUpperCase() : null,
+      ].filter(Boolean).join(' - ')
+    : '';
+
   const onTabSwitch = (tab) => {
     if (tab === activeTab) return;
     setTabDirection(tab === 'constructors' ? 1 : -1);
@@ -544,7 +561,7 @@ const StandingsPage = () => {
                 letterSpacing: '0.08em'
               }}
             >
-              CHAMPIONSHIP LEADER: {leader.fullName.toUpperCase()} - {leader.points} PTS - {leader.teamName.toUpperCase()}
+              {isFinal ? `${season} WORLD CHAMPION` : 'CHAMPIONSHIP LEADER'}: {leader.fullName.toUpperCase()} - {leader.points} PTS - {leader.teamName.toUpperCase()}
             </p>
             <p
               style={{
@@ -555,7 +572,7 @@ const StandingsPage = () => {
                 letterSpacing: '0.08em'
               }}
             >
-              AFTER ROUND 1 OF 24 - AUSTRALIAN GP
+              {roundLabel}
             </p>
           </div>
 

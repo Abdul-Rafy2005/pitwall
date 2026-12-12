@@ -146,6 +146,7 @@ public class StandingsService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("season", latestStandings.path("season").asInt());
+        result.put("round", latestStandings.path("round").asInt());
         result.put("drivers", drivers);
         return result;
       }
@@ -186,6 +187,7 @@ public class StandingsService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("season", latestStandings.path("season").asInt());
+        result.put("round", latestStandings.path("round").asInt());
         result.put("constructors", constructors);
         return result;
       }
